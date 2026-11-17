@@ -12,6 +12,8 @@ from django.utils.translation import ngettext
 
 from django_x509 import settings as app_settings
 
+from .widgets import X509ExtensionsWidget
+
 
 class X509Form(forms.ModelForm):
     OPERATION_CHOICES = (
@@ -20,6 +22,9 @@ class X509Form(forms.ModelForm):
         ("import", _("Import Existing")),
     )
     operation_type = forms.ChoiceField(choices=OPERATION_CHOICES)
+
+    class Meta:
+        widgets = {"extensions": X509ExtensionsWidget}
 
 
 class BaseAdmin(ModelAdmin):

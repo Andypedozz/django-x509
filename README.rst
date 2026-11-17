@@ -213,6 +213,12 @@ key (for a small set of built-in extensions) or the ``oid`` key (for
 custom private extensions). The two keys are mutually exclusive: an entry
 that includes both is rejected.
 
+When adding a certificate or CA from the Django admin, the ``extensions``
+field is rendered with a visual editor that lets you add built-in or
+custom OID extensions, mark them as critical and preview the generated
+ASN.1 value. The raw JSON field remains available under ``Advanced: edit
+raw JSON`` and is kept in sync with the visual editor.
+
 Built-in (``name``-based) extensions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

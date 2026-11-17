@@ -3,6 +3,7 @@ from datetime import timedelta
 from datetime import timezone as dt_timezone
 from unittest.mock import patch
 
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
@@ -13,6 +14,7 @@ from django.utils import timezone
 from openwisp_utils.tests import AdminActionPermTestMixin
 from swapper import load_model
 
+from ..base.widgets import X509ExtensionsWidget
 from . import MessagingRequest
 
 User = get_user_model()
@@ -414,3 +416,48 @@ class ModelAdminTests(AdminActionPermTestMixin, TestCase):
             message="1 Certificate has been successfully renewed",
             required_perms=["change"],
         )
+
+
+class X509ExtensionsWidgetTests(TestCase):
+    def test_admin_forms_use_widget(self):
+        site = AdminSite()
+        for model in (Ca, Cert):
+            admin_class = admin.site._registry[model].__class__
+            with self.subTest(model=model.__name__):
+                form = admin_class(model, site).get_form(request)
+                field = form.base_fields["extensions"]
+                self.assertIsInstance(field, forms.JSONField)
+                self.assertIsInstance(field.widget, X509ExtensionsWidget)
+
+    def test_media(self):
+        media = str(X509ExtensionsWidget().media)
+        self.assertIn("django-x509/css/extensions-widget.css", media)
+        self.assertIn("django-x509/js/extensions-widget.js", media)
+
+    def test_render(self):
+        widget = X509ExtensionsWidget()
+        html = widget.render(
+            "extensions",
+            '<script>alert("x")</script>',
+            attrs={"id": "id_extensions"},
+        )
+        self.assertIn('name="extensions"', html)
+        self.assertIn('id="id_extensions"', html)
+        self.assertIn("data-config=", html)
+        self.assertIn("2.5.29.15", html)
+        self.assertIn("65536", html)
+        self.assertIn("extendedKeyUsage", html)
+        self.assertIn("nsCertType", html)
+        self.assertNotIn('<script>alert("x")</script>', html)
+        self.assertIn("&lt;script&gt;", html)
+
+    def test_rendered_in_admin_add_form(self):
+        self.client.force_login(User.objects.create_superuser(username="admin"))
+        app_label = Ca._meta.app_label
+        for model_name in ("ca", "cert"):
+            with self.subTest(model=model_name):
+                response = self.client.get(
+                    reverse(f"admin:{app_label}_{model_name}_add")
+                )
+                self.assertContains(response, "x509-ext-widget")
+                self.assertContains(response, "extensions-widget.js")
