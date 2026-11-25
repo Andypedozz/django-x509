@@ -308,11 +308,9 @@
 }
 
 .x509-ext-check {
-  display: inline-flex;
   flex: 0 0 auto;
   gap: 6px;
   align-items: center;
-  white-space: nowrap;
   padding: 5px 10px;
   border: 1px solid var(--border-color, #ccc);
   border-radius: 999px;
