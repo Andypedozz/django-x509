@@ -1,4 +1,3 @@
-
 .x509-ext-widget,
 .x509-ext-list,
 .x509-ext-card-body {
@@ -258,10 +257,7 @@
 
 .x509-ext-grid {
   display: grid;
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(220px, 100%), 1fr)
-  );
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 12px;
   min-width: 0;
   max-width: 100%;
