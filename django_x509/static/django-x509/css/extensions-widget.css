@@ -304,9 +304,11 @@
 }
 
 .x509-ext-check {
+  display: inline-flex;
   flex: 0 0 auto;
   gap: 6px;
   align-items: center;
+  white-space: nowrap;
   padding: 5px 10px;
   border: 1px solid var(--border-color, #ccc);
   border-radius: 999px;
@@ -425,4 +427,29 @@
   .x509-ext-actions .x509-ext-button {
     flex: 1 1 auto;
   }
+}
+
+/* Django 6.1 Adjustments */
+.x509-ext-widget .x509-ext-label {
+  display: block !important;
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  font-size: 12px !important;
+  color: var(--body-quiet-color, #666) !important;
+}
+
+.x509-ext-widget .x509-ext-check {
+  display: inline-flex !important;
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+}
+
+.x509-ext-widget .help {
+  margin: 0 !important;
+  padding-left: 0 !important;
 }
