@@ -4,6 +4,7 @@ from django import forms
 from django.utils.translation import gettext
 
 from .models import _RESERVED_EXTENSION_OIDS, MAX_CUSTOM_EXTENSION_PAYLOAD_LEN
+from .schemas import CERT_EXTENSIONS_SCHEMA, CA_EXTENSIONS_SCHEMA
 
 BUILTIN_EXTENSION_NAMES = ("extendedKeyUsage", "nsComment", "nsCertType")
 EXTENDED_KEY_USAGE_VALUES = (
