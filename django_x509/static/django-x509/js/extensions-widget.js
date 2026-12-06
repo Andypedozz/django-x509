@@ -3,14 +3,26 @@
 
   var controlId = 0;
 
+  /**
+   * Checks whether an object has a given property as its own property
+   * (not inherited through the prototype chain), using Object.prototype.hasOwnProperty.
+   */
   function hasOwn(object, key) {
     return Object.prototype.hasOwnProperty.call(object, key);
   }
 
+  /**
+   * Determines whether a value is a "plain" object (not null, of type object
+   * and not an array), used to distinguish objects from arrays and primitives.
+   */
   function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
 
+  /**
+   * Creates a DOM element with the given tag name, optionally applying a CSS
+   * class and text content, and returns it.
+   */
   function createElement(tagName, className, text) {
     var element = document.createElement(tagName);
     if (className) {
@@ -22,6 +34,10 @@
     return element;
   }
 
+  /**
+   * Replaces the "%s" placeholders in the template, in order, with the
+   * additional arguments, and returns the formatted string.
+   */
   function formatMessage(template) {
     var values = Array.prototype.slice.call(arguments, 1);
     var index = 0;
@@ -32,6 +48,11 @@
     });
   }
 
+  /**
+   * Normalizes an OID (Object Identifier) by validating its dotted numeric
+   * format and the constraints on the first two arcs; returns the normalized
+   * OID, or null if it is invalid.
+   */
   function normalizeOid(oid) {
     if (typeof oid !== "string" || !/^\d+(\.\d+)+$/.test(oid)) {
       return null;
@@ -47,6 +68,11 @@
     return parts.join(".");
   }
 
+  /**
+   * Parses a string in the "ASN1:type:kind:payload" format and returns an
+   * object with ok, type, kind and payload; if the format is invalid it
+   * returns { ok: false }.
+   */
   function parseAsn1Value(value) {
     if (typeof value !== "string" || !value.startsWith("ASN1:")) {
       return { ok: false };
@@ -63,10 +89,19 @@
     };
   }
 
+  /**
+   * Rebuilds a string in the "ASN1:type:kind:payload" format from the
+   * individual components provided.
+   */
   function composeAsn1Value(type, kind, payload) {
     return "ASN1:" + type + ":" + kind + ":" + payload;
   }
 
+  /**
+   * Checks that every character in the string belongs to the character set
+   * allowed for the ASN.1 PrintableString type (letters, digits and some
+   * specific symbols).
+   */
   function isPrintable(value) {
     var allowed =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
@@ -77,16 +112,29 @@
     });
   }
 
+  /**
+   * Checks that every character in the string has a Unicode code point less
+   * than or equal to 127, i.e. the string consists only of ASCII characters.
+   */
   function isAscii(value) {
     return Array.from(value).every(function (character) {
       return character.codePointAt(0) <= 127;
     });
   }
 
+  /**
+   * Computes the byte length of the string once encoded in UTF-8, using
+   * TextEncoder.
+   */
   function utf8Length(value) {
     return new TextEncoder().encode(value).length;
   }
 
+  /**
+   * Validates a custom ASN.1 value against the provided configuration
+   * (allowed types, maximum payload length, hex/string rules) and returns
+   * an array of error messages.
+   */
   function validateCustomValue(value, config) {
     var messages = config.messages;
     var errors = [];
@@ -143,6 +191,12 @@
     return errors;
   }
 
+  /**
+   * Validates the value of a "builtin" extension (extendedKeyUsage,
+   * nsCertType, nsComment) checking that the values are among the supported
+   * ones and satisfy the specific constraints; returns an array of error
+   * messages.
+   */
   function validateBuiltinValue(extension, config) {
     var messages = config.messages;
     var value = extension.value;
@@ -199,6 +253,11 @@
     return [formatMessage(messages.unsupportedExtension, extension.name)];
   }
 
+  /**
+   * Validates a single extension by checking presence and consistency of
+   * name/oid, OID validity, uniqueness against already-seen OIDs, the type
+   * of "critical" and value validity; returns an array of error messages.
+   */
   function validateExtension(extension, seenOids, config) {
     var messages = config.messages;
     var errors = [];
@@ -243,6 +302,11 @@
     return errors;
   }
 
+  /**
+   * Validates the entire array of extensions: checks that it is a list,
+   * keeps track of duplicate OIDs and returns an object with global errors
+   * and per-card errors.
+   */
   function validateExtensions(extensions, config) {
     if (!Array.isArray(extensions)) {
       return {
@@ -260,6 +324,10 @@
     };
   }
 
+  /**
+   * Returns a summary string (label) for a given extension, used as the card
+   * title: the OID if present, otherwise the name, otherwise a fallback label.
+   */
   function summaryFor(extension, labels) {
     if (!isPlainObject(extension)) {
       return labels.name;
@@ -273,6 +341,10 @@
     return labels.name;
   }
 
+  /**
+   * Builds a form field block with label, control and optional help text,
+   * returning the DOM wrapper.
+   */
   function buildField(labelText, control, helpText) {
     var wrapper = createElement("div", "x509-ext-field");
     var label = createElement("label", "x509-ext-label", labelText);
@@ -287,6 +359,11 @@
     return wrapper;
   }
 
+  /**
+   * Builds a group of checkboxes for a set of values, with the initial
+   * "selected" state and an onChange callback invoked with the list of
+   * currently selected values.
+   */
   function buildCheckboxGroup(values, selected, onChange) {
     var group = createElement("div", "x509-ext-checkgrid");
     values.forEach(function (value) {
@@ -310,6 +387,11 @@
     return group;
   }
 
+  /**
+   * Initializes the widget from the root element: reads the configuration,
+   * builds the initial state, wires up the events (rendering, validation,
+   * JSON editing, form submit) and triggers the first render.
+   */
   function initWidget(root) {
     var config;
     try {
@@ -331,6 +413,11 @@
     var rawJsonError = null;
     var hasErrors = false;
 
+    /**
+     * Reads the initial content of the JSON textarea: if empty, returns an
+     * empty array; if it contains an array, returns it; otherwise records an
+     * error (invalid JSON or not a list) and returns an empty array.
+     */
     function readInitialState() {
       var raw = textarea.value.trim();
       if (!raw) {
@@ -348,12 +435,21 @@
       return [];
     }
 
+    /**
+     * Synchronizes the internal state with the JSON textarea (by serializing
+     * the state) and recalculates validation.
+     */
     function sync() {
       rawJsonError = null;
       textarea.value = JSON.stringify(state, null, 2);
       refreshValidation();
     }
 
+    /**
+     * Runs validation on the whole state, updates the global errors box and
+     * the error state of each card, and also sets the hasErrors flag used on
+     * form submit.
+     */
     function refreshValidation() {
       var result = validateExtensions(state, config);
       var globalErrors = result.globalErrors.slice();
@@ -395,6 +491,10 @@
       });
     }
 
+    /**
+     * Creates an action button (move up/down, remove) with icon, text, dataset
+     * action, title and aria-label for accessibility.
+     */
     function createActionButton(action, text, label) {
       var button = createElement("button", "x509-ext-action", text);
       button.type = "button";
@@ -404,6 +504,12 @@
       return button;
     }
 
+    /**
+     * Builds the value editor for a custom extension (OID-based): if the ASN.1
+     * value cannot be parsed it shows a text input with a warning; otherwise it
+     * shows selectors for type and kind, a textarea for the payload and a
+     * preview of the encoded value.
+     */
     function buildCustomValueEditor(extension, body) {
       var parsed = parseAsn1Value(extension.value);
       if (!parsed.ok) {
@@ -461,12 +567,20 @@
       var preview = createElement("code", "x509-ext-preview");
       preview.textContent = extension.value;
 
+      /**
+       * Enables/disables the "hex" option in the kind selector depending on
+       * whether the selected ASN.1 type is OCTET or not.
+       */
       function updateKindAvailability() {
         Array.from(kindSelect.options).forEach(function (option) {
           option.disabled = option.value === "hex" && typeSelect.value !== "OCTET";
         });
       }
 
+      /**
+       * Rebuilds the extension's ASN.1 value from the current controls,
+       * updates the preview and synchronizes the state/textarea.
+       */
       function updateValue() {
         extension.value = composeAsn1Value(
           typeSelect.value,
@@ -501,6 +615,12 @@
       body.appendChild(previewWrap);
     }
 
+    /**
+     * Builds the value editor for a "builtin" extension: a selector for the
+     * name, then multiple checkboxes for extendedKeyUsage and nsCertType or a
+     * text input for nsComment (and others), updating the extension's value as
+     * the controls change.
+     */
     function buildBuiltinValueEditor(extension, body) {
       var nameSelect = createElement("select", "x509-ext-select");
       nameSelect.id = "x509-ext-name-" + controlId;
@@ -590,6 +710,11 @@
       }
     }
 
+    /**
+     * Builds the DOM card for a single extension: header with badge, summary
+     * and action buttons (move up/down, remove), body with the appropriate
+     * editor (custom or builtin), critical checkbox and card error box.
+     */
     function buildCard(extension, index) {
       var card = createElement("div", "x509-ext-card");
       var header = createElement("div", "x509-ext-card-header");
@@ -684,6 +809,10 @@
       return card;
     }
 
+    /**
+     * Redraws the entire list of cards from the current state, updates the
+     * visibility of the "empty" message and recalculates validation.
+     */
     function render() {
       list.innerHTML = "";
       state.forEach(function (extension, index) {
@@ -781,6 +910,10 @@
     render();
   }
 
+  /**
+   * Entry point: selects all elements with the ".x509-ext-widget" class and
+   * initializes each one via initWidget.
+   */
   function init() {
     document.querySelectorAll(".x509-ext-widget").forEach(initWidget);
   }
