@@ -1,29 +1,36 @@
-{% load i18n %}
-<div class="x509-ext-widget" data-config="{{ widget.config }}">
-    <div class="x509-ext-editor">
-        <div class="x509-ext-toolbar">
-            <div class="x509-ext-toolbar-text">
-                <span class="x509-ext-title">{% trans "Additional x509 certificate extensions" %}</span>
-                <span class="x509-ext-hint help">{% trans "Add extra X.509 extensions to the generated certificate. The JSON value below is kept in sync with the visual editor." %}</span>
-            </div>
-            <div class="x509-ext-actions">
-                <button type="button" class="button x509-ext-button x509-ext-button-primary" data-role="add-builtin">
-                    {% trans "Add built-in extension" %}
-                </button>
-                <button type="button" class="button x509-ext-button" data-role="add-custom">
-                    {% trans "Add custom OID extension" %}
-                </button>
-            </div>
-        </div>
-        <div class="x509-ext-list" data-role="list"></div>
-        <p class="x509-ext-empty" data-role="empty">{% trans "No additional extensions configured." %}</p>
-        <div class="x509-ext-errors" data-role="errors" role="alert" hidden></div>
+<div class="x509-ext-widget"
+     data-schema="{{ widget.schema_json }}"
+     data-config="{{ widget.data_config }}">
+  <div class="x509-ext-toolbar">
+    <div class="x509-ext-toolbar-text">
+      <span class="x509-ext-title">x509 extensions</span>
+      <p class="help x509-ext-hint">
+        Aggiungi le estensioni x509 al certificato.
+      </p>
     </div>
-    <details class="x509-ext-json">
-        <summary>{% trans "Advanced: edit raw JSON" %}</summary>
-        <div class="x509-ext-json-body">
-            {% include "django/forms/widgets/textarea.html" %}
-            <p class="help">{% trans "This is the JSON value stored in the extensions field. Changes made here update the visual editor, and vice versa." %}</p>
-        </div>
-    </details>
+    <div class="x509-ext-actions">
+      <button type="button" class="x509-ext-button" data-role="add-builtin">
+        Aggiungi builtin
+      </button>
+      <button type="button" class="x509-ext-button x509-ext-button-primary" data-role="add-custom">
+        Aggiungi custom
+      </button>
+    </div>
+  </div>
+
+  <div class="x509-ext-list" data-role="list"></div>
+
+  <div class="x509-ext-empty" data-role="empty">
+    Nessuna estensione configurata.
+  </div>
+
+  <div class="x509-ext-errors" data-role="errors" hidden></div>
+
+  <details class="x509-ext-json">
+    <summary>JSON grezzo</summary>
+    <div class="x509-ext-json-body">
+      <textarea name="{{ widget.name }}" id="{{ widget.attrs.id }}"
+                rows="6" spellcheck="false">{{ widget.value|default:"[]" }}</textarea>
+    </div>
+  </details>
 </div>

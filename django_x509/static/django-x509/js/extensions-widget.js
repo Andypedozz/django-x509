@@ -3,26 +3,14 @@
 
   var controlId = 0;
 
-  /**
-   * Checks whether an object has a given property as its own property
-   * (not inherited through the prototype chain), using Object.prototype.hasOwnProperty.
-   */
   function hasOwn(object, key) {
     return Object.prototype.hasOwnProperty.call(object, key);
   }
 
-  /**
-   * Determines whether a value is a "plain" object (not null, of type object
-   * and not an array), used to distinguish objects from arrays and primitives.
-   */
   function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
 
-  /**
-   * Creates a DOM element with the given tag name, optionally applying a CSS
-   * class and text content, and returns it.
-   */
   function createElement(tagName, className, text) {
     var element = document.createElement(tagName);
     if (className) {
@@ -34,45 +22,6 @@
     return element;
   }
 
-  /**
-   * Replaces the "%s" placeholders in the template, in order, with the
-   * additional arguments, and returns the formatted string.
-   */
-  function formatMessage(template) {
-    var values = Array.prototype.slice.call(arguments, 1);
-    var index = 0;
-    return String(template).replace(/%s/g, function () {
-      var value = values[index];
-      index += 1;
-      return value === undefined ? "" : String(value);
-    });
-  }
-
-  /**
-   * Normalizes an OID (Object Identifier) by validating its dotted numeric
-   * format and the constraints on the first two arcs; returns the normalized
-   * OID, or null if it is invalid.
-   */
-  function normalizeOid(oid) {
-    if (typeof oid !== "string" || !/^\d+(\.\d+)+$/.test(oid)) {
-      return null;
-    }
-    var parts = oid.split(".").map(function (part) {
-      return String(Number(part));
-    });
-    var first = Number(parts[0]);
-    var second = Number(parts[1]);
-    if (first > 2 || (first < 2 && second > 39)) {
-      return null;
-    }
-    return parts.join(".");
-  }
-
-  /**
-   * Parses a string in the "ASN1:type:kind:payload" format and returns an
-   * object with ok, type, kind and payload; if the format is invalid it
-   * returns { ok: false }.
-   */
   function parseAsn1Value(value) {
     if (typeof value !== "string" || !value.startsWith("ASN1:")) {
       return { ok: false };
@@ -89,245 +38,6 @@
     };
   }
 
-  /**
-   * Rebuilds a string in the "ASN1:type:kind:payload" format from the
-   * individual components provided.
-   */
-  function composeAsn1Value(type, kind, payload) {
-    return "ASN1:" + type + ":" + kind + ":" + payload;
-  }
-
-  /**
-   * Checks that every character in the string belongs to the character set
-   * allowed for the ASN.1 PrintableString type (letters, digits and some
-   * specific symbols).
-   */
-  function isPrintable(value) {
-    var allowed =
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
-      "abcdefghijklmnopqrstuvwxyz" +
-      "0123456789 '()+,-./:=?";
-    return Array.from(value).every(function (character) {
-      return allowed.includes(character);
-    });
-  }
-
-  /**
-   * Checks that every character in the string has a Unicode code point less
-   * than or equal to 127, i.e. the string consists only of ASCII characters.
-   */
-  function isAscii(value) {
-    return Array.from(value).every(function (character) {
-      return character.codePointAt(0) <= 127;
-    });
-  }
-
-  /**
-   * Computes the byte length of the string once encoded in UTF-8, using
-   * TextEncoder.
-   */
-  function utf8Length(value) {
-    return new TextEncoder().encode(value).length;
-  }
-
-  /**
-   * Validates a custom ASN.1 value against the provided configuration
-   * (allowed types, maximum payload length, hex/string rules) and returns
-   * an array of error messages.
-   */
-  function validateCustomValue(value, config) {
-    var messages = config.messages;
-    var errors = [];
-    if (typeof value !== "string" || !value) {
-      return [messages.customValueString];
-    }
-    if (!value.startsWith("ASN1:")) {
-      return [messages.customValuePrefix];
-    }
-    var parsed = parseAsn1Value(value);
-    if (!parsed.ok) {
-      return [messages.invalidAsn1Format];
-    }
-    if (config.asn1Types.indexOf(parsed.type) === -1) {
-      return [formatMessage(messages.unsupportedAsn1Type, parsed.type)];
-    }
-    var payloadLength;
-    if (parsed.kind === "hex") {
-      if (parsed.type !== "OCTET") {
-        errors.push(messages.hexOnlyOctet);
-      } else {
-        var separators = [" ", ":", "-"];
-        var hexCharacters = "0123456789abcdefABCDEF";
-        var invalidCharacter = Array.from(parsed.payload).some(function (character) {
-          return (
-            !hexCharacters.includes(character) && separators.indexOf(character) === -1
-          );
-        });
-        if (invalidCharacter) {
-          errors.push(messages.invalidHex);
-        } else {
-          var cleaned = parsed.payload.replace(/[ :\-]/g, "");
-          if (cleaned.length % 2 !== 0) {
-            errors.push(messages.invalidHex);
-          } else {
-            payloadLength = cleaned.length / 2;
-          }
-        }
-      }
-    } else if (parsed.kind === "string") {
-      if (parsed.type === "IA5" && !isAscii(parsed.payload)) {
-        errors.push(messages.ia5Ascii);
-      } else if (parsed.type === "PRINTABLE" && !isPrintable(parsed.payload)) {
-        errors.push(messages.printableInvalid);
-      } else {
-        payloadLength = utf8Length(parsed.payload);
-      }
-    } else {
-      errors.push(formatMessage(messages.unsupportedKind, parsed.kind));
-    }
-    if (payloadLength !== undefined && payloadLength > config.maxPayloadLength) {
-      errors.push(formatMessage(messages.payloadTooLarge, config.maxPayloadLength));
-    }
-    return errors;
-  }
-
-  /**
-   * Validates the value of a "builtin" extension (extendedKeyUsage,
-   * nsCertType, nsComment) checking that the values are among the supported
-   * ones and satisfy the specific constraints; returns an array of error
-   * messages.
-   */
-  function validateBuiltinValue(extension, config) {
-    var messages = config.messages;
-    var value = extension.value;
-    if (typeof value !== "string") {
-      return [messages.valueString];
-    }
-    if (extension.name === "extendedKeyUsage") {
-      return value
-        .split(",")
-        .map(function (item) {
-          return item.trim().toLowerCase();
-        })
-        .filter(function (item) {
-          return (
-            config.extendedKeyUsageValues
-              .map(function (known) {
-                return known.toLowerCase();
-              })
-              .indexOf(item) === -1
-          );
-        })
-        .map(function (item) {
-          return formatMessage(messages.unsupportedEkuValue, item);
-        });
-    }
-    if (extension.name === "nsCertType") {
-      return value
-        .split(",")
-        .map(function (item) {
-          return item.trim().toLowerCase();
-        })
-        .filter(function (item) {
-          return (
-            config.nsCertTypeValues
-              .map(function (known) {
-                return known.toLowerCase();
-              })
-              .indexOf(item) === -1
-          );
-        })
-        .map(function (item) {
-          return formatMessage(messages.unsupportedNsCertTypeValue, item);
-        });
-    }
-    if (extension.name === "nsComment") {
-      if (!value) {
-        return [messages.nsCommentRequired];
-      }
-      if (value.length > config.nsCommentMaxLength) {
-        return [messages.nsCommentTooLong];
-      }
-      return [];
-    }
-    return [formatMessage(messages.unsupportedExtension, extension.name)];
-  }
-
-  /**
-   * Validates a single extension by checking presence and consistency of
-   * name/oid, OID validity, uniqueness against already-seen OIDs, the type
-   * of "critical" and value validity; returns an array of error messages.
-   */
-  function validateExtension(extension, seenOids, config) {
-    var messages = config.messages;
-    var errors = [];
-    if (!isPlainObject(extension)) {
-      return [messages.invalidExtension];
-    }
-    var hasName = hasOwn(extension, "name");
-    var hasOid = hasOwn(extension, "oid");
-    if (!hasName && !hasOid) {
-      errors.push(messages.identifierRequired);
-    }
-    if (hasName && hasOid) {
-      errors.push(messages.identifierBoth);
-    }
-    if (!hasOwn(extension, "value")) {
-      errors.push(messages.valueRequired);
-    }
-    if (hasOwn(extension, "critical") && typeof extension.critical !== "boolean") {
-      errors.push(messages.criticalBoolean);
-    }
-    if (hasOid) {
-      var oid = normalizeOid(extension.oid);
-      if (!oid) {
-        errors.push(formatMessage(messages.invalidOid, extension.oid));
-      } else if (config.reservedOids.indexOf(oid) !== -1) {
-        errors.push(formatMessage(messages.reservedOid, oid));
-      } else if (seenOids.has(oid)) {
-        errors.push(formatMessage(messages.duplicateOid, oid));
-      } else {
-        seenOids.add(oid);
-      }
-      if (hasOwn(extension, "value")) {
-        errors = errors.concat(validateCustomValue(extension.value, config));
-      }
-    } else if (hasName) {
-      if (config.builtinNames.indexOf(extension.name) === -1) {
-        errors.push(formatMessage(messages.unsupportedExtension, extension.name));
-      } else if (hasOwn(extension, "value")) {
-        errors = errors.concat(validateBuiltinValue(extension, config));
-      }
-    }
-    return errors;
-  }
-
-  /**
-   * Validates the entire array of extensions: checks that it is a list,
-   * keeps track of duplicate OIDs and returns an object with global errors
-   * and per-card errors.
-   */
-  function validateExtensions(extensions, config) {
-    if (!Array.isArray(extensions)) {
-      return {
-        globalErrors: [config.messages.jsonNotList],
-        cardErrors: [],
-      };
-    }
-    var seenOids = new Set();
-    var cardErrors = extensions.map(function (extension) {
-      return validateExtension(extension, seenOids, config);
-    });
-    return {
-      globalErrors: [],
-      cardErrors: cardErrors,
-    };
-  }
-
-  /**
-   * Returns a summary string (label) for a given extension, used as the card
-   * title: the OID if present, otherwise the name, otherwise a fallback label.
-   */
   function summaryFor(extension, labels) {
     if (!isPlainObject(extension)) {
       return labels.name;
@@ -341,10 +51,6 @@
     return labels.name;
   }
 
-  /**
-   * Builds a form field block with label, control and optional help text,
-   * returning the DOM wrapper.
-   */
   function buildField(labelText, control, helpText) {
     var wrapper = createElement("div", "x509-ext-field");
     var label = createElement("label", "x509-ext-label", labelText);
@@ -359,11 +65,6 @@
     return wrapper;
   }
 
-  /**
-   * Builds a group of checkboxes for a set of values, with the initial
-   * "selected" state and an onChange callback invoked with the list of
-   * currently selected values.
-   */
   function buildCheckboxGroup(values, selected, onChange) {
     var group = createElement("div", "x509-ext-checkgrid");
     values.forEach(function (value) {
@@ -388,19 +89,170 @@
   }
 
   /**
-   * Initializes the widget from the root element: reads the configuration,
-   * builds the initial state, wires up the events (rendering, validation,
-   * JSON editing, form submit) and triggers the first render.
+   * Restituisce le label di default. Servono come fallback quando
+   * `data-config` non fornisce una voce: senza di esse, `labels.critical`
+   * e `labels.remove` sarebbero `undefined`, e il bottone "remove"
+   * avrebbe `title="undefined"`.
    */
+  function defaultLabels() {
+    return {
+      name: "Name",
+      value: "Value",
+      oid: "OID",
+      critical: "Critical",
+      criticalHelp: "Mark this extension as critical",
+      remove: "Remove",
+      moveUp: "Move up",
+      moveDown: "Move down",
+      builtinBadge: "builtin",
+      customBadge: "custom",
+      asn1Type: "ASN.1 type",
+      valueKind: "Value kind",
+      payload: "Payload",
+      encodedValue: "Encoded value",
+      invalidValue: "Invalid value",
+      unsupportedName: "unsupported",
+      multipleValuesHelp: "Select one or more values",
+      nsCommentPlaceholder: "Comment",
+      oidPlaceholder: "e.g. 1.3.6.1.4.1.99999.1",
+    };
+  }
+
+  /**
+   * Restituisce i messaggi di default. Servono come fallback quando
+   * `data-config` non fornisce una voce.
+   */
+  function defaultMessages() {
+    return {
+      jsonNotList: "The JSON value must be a list.",
+      invalidJson: "Invalid JSON.",
+      fixErrors: "Fix the following errors:",
+      invalidExtension: "Invalid extension.",
+      identifierRequired: "Either 'name' or 'oid' is required.",
+      identifierBoth: "Only one of 'name' or 'oid' is allowed.",
+      valueRequired: "The 'value' field is required.",
+      criticalBoolean: "The 'critical' field must be a boolean.",
+      invalidOid: "Invalid OID: %s",
+      reservedOid: "Reserved OID: %s",
+      duplicateOid: "Duplicate OID: %s",
+      unsupportedExtension: "Unsupported extension: %s",
+      customValueString: "Custom OID value must be a non-empty string.",
+      customValuePrefix: "Custom OID value must start with 'ASN1:'.",
+      invalidAsn1Format:
+        "Invalid ASN.1 format. Expected 'ASN1:<TYPE>:<KIND>:<VALUE>'.",
+      unsupportedAsn1Type: "Unsupported ASN.1 type: %s",
+      hexOnlyOctet: "Hex values are only allowed for OCTET.",
+      invalidHex: "Invalid hex value.",
+      ia5Ascii: "IA5String must contain only ASCII characters.",
+      printableInvalid: "PrintableString contains invalid characters.",
+      unsupportedKind: "Unsupported value kind: %s",
+      payloadTooLarge: "Payload too large (max %s bytes).",
+      valueString: "The value must be a string.",
+      unsupportedEkuValue: "Unsupported extendedKeyUsage value: %s",
+      unsupportedNsCertTypeValue: "Unsupported nsCertType value: %s",
+      nsCommentRequired: "nsComment requires a value.",
+      nsCommentTooLong: "nsComment exceeds 255 bytes.",
+    };
+  }
+
+  /**
+   * Costruisce la configurazione del widget a partire dallo schema JSON.
+   * Popola label e messaggi con i default, che verranno eventualmente
+   * sovrascritti da `data-config` in `initWidget`.
+   */
+  function buildConfigFromSchema(schema) {
+    var builtinNames = [];
+    var extendedKeyUsageValues = [];
+    var nsCertTypeValues = [];
+    var nsCommentMaxLength = 255;
+
+    var items = (schema && schema.items) || {};
+    var branches = items.oneOf || [];
+    branches.forEach(function (branch) {
+      var properties = branch.properties || {};
+      var nameProp = properties.name;
+      if (!nameProp) {
+        return;
+      }
+      if (nameProp.const) {
+        builtinNames.push(nameProp.const);
+      }
+      if (nameProp.const === "extendedKeyUsage") {
+        var valueProp = properties.value || {};
+        var enumValues =
+          (valueProp.items && valueProp.items.enum) || valueProp.enum || [];
+        extendedKeyUsageValues = extendedKeyUsageValues.concat(enumValues);
+      }
+      if (nameProp.const === "nsCertType") {
+        var nsValueProp = properties.value || {};
+        var nsEnum =
+          (nsValueProp.items && nsValueProp.items.enum) || nsValueProp.enum || [];
+        nsCertTypeValues = nsCertTypeValues.concat(nsEnum);
+      }
+      if (nameProp.const === "nsComment") {
+        var commentValue = properties.value || {};
+        if (typeof commentValue.maxLength === "number") {
+          nsCommentMaxLength = commentValue.maxLength;
+        }
+      }
+    });
+
+    return {
+      builtinNames: builtinNames,
+      extendedKeyUsageValues: extendedKeyUsageValues,
+      nsCertTypeValues: nsCertTypeValues,
+      nsCommentMaxLength: nsCommentMaxLength,
+      reservedOids: [],
+      asn1Types: ["UTF8", "IA5", "PRINTABLE", "OCTET"],
+      valueKinds: ["string", "hex"],
+      maxPayloadLength: 64 * 1024,
+      messages: defaultMessages(),
+      labels: defaultLabels(),
+    };
+  }
+
+  /**
+   * Merge superficiale ma sicuro: parte dai default e sovrascrive solo
+   * le chiavi effettivamente presenti in `override`. Così se `data-config`
+   * fornisce solo alcune label (es. solo `remove`), le altre restano
+   * quelle di default invece di diventare `undefined`.
+   */
+  function mergeConfig(base, override) {
+    var result = Object.assign({}, base);
+    if (override && typeof override === "object") {
+      Object.keys(override).forEach(function (key) {
+        if (key === "labels" || key === "messages") {
+          result[key] = Object.assign({}, base[key] || {}, override[key] || {});
+        } else {
+          result[key] = override[key];
+        }
+      });
+    }
+    return result;
+  }
+
   function initWidget(root) {
-    var config;
+    var schema;
     try {
-      config = JSON.parse(root.getAttribute("data-config") || "{}");
+      schema = JSON.parse(root.getAttribute("data-schema") || "{}");
     } catch (error) {
+      console.error("Schema JSON non valido:", error);
       return;
     }
-    var labels = config.labels || {};
-    var messages = config.messages || {};
+
+    var userConfig;
+    try {
+      userConfig = JSON.parse(root.getAttribute("data-config") || "{}");
+    } catch (error) {
+      userConfig = {};
+    }
+
+    // Merge tra configurazione derivata dallo schema (con label/messaggi
+    // di default) e override da data-config (stringhe tradotte da Django).
+    var config = mergeConfig(buildConfigFromSchema(schema), userConfig);
+
+    var labels = config.labels;
+    var messages = config.messages;
     var list = root.querySelector('[data-role="list"]');
     var empty = root.querySelector('[data-role="empty"]');
     var errorsBox = root.querySelector('[data-role="errors"]');
@@ -413,11 +265,6 @@
     var rawJsonError = null;
     var hasErrors = false;
 
-    /**
-     * Reads the initial content of the JSON textarea: if empty, returns an
-     * empty array; if it contains an array, returns it; otherwise records an
-     * error (invalid JSON or not a list) and returns an empty array.
-     */
     function readInitialState() {
       var raw = textarea.value.trim();
       if (!raw) {
@@ -435,23 +282,14 @@
       return [];
     }
 
-    /**
-     * Synchronizes the internal state with the JSON textarea (by serializing
-     * the state) and recalculates validation.
-     */
     function sync() {
       rawJsonError = null;
       textarea.value = JSON.stringify(state, null, 2);
       refreshValidation();
     }
 
-    /**
-     * Runs validation on the whole state, updates the global errors box and
-     * the error state of each card, and also sets the hasErrors flag used on
-     * form submit.
-     */
     function refreshValidation() {
-      var result = validateExtensions(state, config);
+      var result = X509ExtensionsValidator.validateExtensions(state, config);
       var globalErrors = result.globalErrors.slice();
       if (rawJsonError) {
         globalErrors.unshift(rawJsonError);
@@ -491,10 +329,6 @@
       });
     }
 
-    /**
-     * Creates an action button (move up/down, remove) with icon, text, dataset
-     * action, title and aria-label for accessibility.
-     */
     function createActionButton(action, text, label) {
       var button = createElement("button", "x509-ext-action", text);
       button.type = "button";
@@ -504,12 +338,6 @@
       return button;
     }
 
-    /**
-     * Builds the value editor for a custom extension (OID-based): if the ASN.1
-     * value cannot be parsed it shows a text input with a warning; otherwise it
-     * shows selectors for type and kind, a textarea for the payload and a
-     * preview of the encoded value.
-     */
     function buildCustomValueEditor(extension, body) {
       var parsed = parseAsn1Value(extension.value);
       if (!parsed.ok) {
@@ -567,26 +395,15 @@
       var preview = createElement("code", "x509-ext-preview");
       preview.textContent = extension.value;
 
-      /**
-       * Enables/disables the "hex" option in the kind selector depending on
-       * whether the selected ASN.1 type is OCTET or not.
-       */
       function updateKindAvailability() {
         Array.from(kindSelect.options).forEach(function (option) {
           option.disabled = option.value === "hex" && typeSelect.value !== "OCTET";
         });
       }
 
-      /**
-       * Rebuilds the extension's ASN.1 value from the current controls,
-       * updates the preview and synchronizes the state/textarea.
-       */
       function updateValue() {
-        extension.value = composeAsn1Value(
-          typeSelect.value,
-          kindSelect.value,
-          payload.value,
-        );
+        extension.value =
+          "ASN1:" + typeSelect.value + ":" + kindSelect.value + ":" + payload.value;
         preview.textContent = extension.value;
         sync();
       }
@@ -615,12 +432,6 @@
       body.appendChild(previewWrap);
     }
 
-    /**
-     * Builds the value editor for a "builtin" extension: a selector for the
-     * name, then multiple checkboxes for extendedKeyUsage and nsCertType or a
-     * text input for nsComment (and others), updating the extension's value as
-     * the controls change.
-     */
     function buildBuiltinValueEditor(extension, body) {
       var nameSelect = createElement("select", "x509-ext-select");
       nameSelect.id = "x509-ext-name-" + controlId;
@@ -710,11 +521,6 @@
       }
     }
 
-    /**
-     * Builds the DOM card for a single extension: header with badge, summary
-     * and action buttons (move up/down, remove), body with the appropriate
-     * editor (custom or builtin), critical checkbox and card error box.
-     */
     function buildCard(extension, index) {
       var card = createElement("div", "x509-ext-card");
       var header = createElement("div", "x509-ext-card-header");
@@ -809,10 +615,6 @@
       return card;
     }
 
-    /**
-     * Redraws the entire list of cards from the current state, updates the
-     * visibility of the "empty" message and recalculates validation.
-     */
     function render() {
       list.innerHTML = "";
       state.forEach(function (extension, index) {
@@ -910,10 +712,6 @@
     render();
   }
 
-  /**
-   * Entry point: selects all elements with the ".x509-ext-widget" class and
-   * initializes each one via initWidget.
-   */
   function init() {
     document.querySelectorAll(".x509-ext-widget").forEach(initWidget);
   }
