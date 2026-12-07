@@ -5,24 +5,13 @@ from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
-from .schemas import DJANGO_X509_CERT_EXTENSION_SCHEMA
-
-# OID riservati, passati al client per la validazione lato frontend.
-# Deve rimanere in sync con `_RESERVED_EXTENSION_OIDS` in models.py.
-# Nota: `keyUsage` (2.5.29.15), `basicConstraints` (2.5.29.19),
-# `subjectKeyIdentifier` (2.5.29.14) e `authorityKeyIdentifier` (2.5.29.35)
-# sono extension STANDARD aggiunte automaticamente dal backend, NON
-# estensioni aggiuntive: vanno rifiutate se specificate in `extensions`
-# e per questo compaiono qui.
-_RESERVED_EXTENSION_OIDS = [
-    "2.5.29.14",  # subjectKeyIdentifier
-    "2.5.29.15",  # keyUsage
-    "2.5.29.19",  # basicConstraints
-    "2.5.29.35",  # authorityKeyIdentifier
-    "2.5.29.37",  # extendedKeyUsage
-    "2.16.840.1.113730.1.1",  # nsCertType
-    "2.16.840.1.113730.1.13",  # nsComment
-]
+from .extensions import (
+    ASN1_TYPES,
+    MAX_CUSTOM_EXTENSION_PAYLOAD_LEN,
+    RESERVED_EXTENSION_OIDS,
+    VALUE_KINDS,
+)
+from .schemas import get_cert_extensions_schema
 
 
 class X509ExtensionsWidget(forms.Widget):
@@ -41,11 +30,9 @@ class X509ExtensionsWidget(forms.Widget):
 
     template_name = "django_x509/widgets/extensions.html"
 
-    # Schema di default: quello dei Certificati. Contiene sia
-    # `extendedKeyUsage` sia `nsCertType`, quindi è il più completo
-    # per il rendering generico. Le sottoclassi (o l'admin) passano
-    # esplicitamente lo schema CA quando serve.
-    default_schema = DJANGO_X509_CERT_EXTENSION_SCHEMA
+    # The certificate schema is the most complete default for generic forms.
+    # The admin passes the CA schema explicitly where needed.
+    default_schema = None
 
     # Label usate dal widget. Le stringhe sono lazy: vengono tradotte
     # al momento del rendering del template.
@@ -105,38 +92,29 @@ class X509ExtensionsWidget(forms.Widget):
     }
 
     def __init__(self, schema=None, attrs=None):
-        # Se non viene passato esplicitamente uno schema, usa quello di
-        # default (Cert). Questo garantisce che il widget abbia sempre uno
-        # schema significativo anche quando istanziato senza argomenti
-        # (es. nei test o in form generici).
         if schema is None:
-            schema = self.default_schema
+            schema = self.default_schema or get_cert_extensions_schema()
         self.schema = schema
         super().__init__(attrs)
 
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)
-        # NIENTE mark_safe: lasciamo che Django faccia l'escape
-        # delle virgolette in &quot;. Il browser decodifica l'entità
-        # quando leggiamo l'attributo con getAttribute.
         context["widget"]["schema_json"] = json.dumps(self.schema)
         context["widget"]["data_config"] = json.dumps(
             {
                 "labels": {k: str(v) for k, v in self.labels.items()},
                 "messages": {k: str(v) for k, v in self.messages.items()},
-                # Valori usati dal validatore lato client per i controlli
-                # che non possono essere delegati allo schema JSON.
-                "maxPayloadLength": 64 * 1024,  # 65536
-                "reservedOids": _RESERVED_EXTENSION_OIDS,
+                "asn1Types": ASN1_TYPES,
+                "valueKinds": VALUE_KINDS,
+                "maxPayloadLength": MAX_CUSTOM_EXTENSION_PAYLOAD_LEN,
+                "reservedOids": sorted(RESERVED_EXTENSION_OIDS),
             }
         )
         return context
 
     def render(self, name, value, attrs=None, renderer=None):
         context = self.get_context(name, value, attrs)
-        return mark_safe(
-            render_to_string(self.template_name, context)
-        )
+        return mark_safe(render_to_string(self.template_name, context))
 
     @property
     def media(self):

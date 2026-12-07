@@ -233,6 +233,23 @@ optional and defaults to ``false``. The supported names are
         {"name": "extendedKeyUsage", "value": "clientAuth", "critical": true}
     ]
 
+Legacy comma-separated values such as ``"clientauth, serverauth"`` are
+normalized to their canonical form before validation. Certificate and CA
+objects use separate default schemas: ``nsCertType`` accepts the
+end-entity values (``client``, ``server``, ``email``, ``objsign``) for
+certificates and the CA values (``sslca``, ``emailca``, ``objca``) for
+CAs. The admin editor only offers the supported built-in extensions and
+the values allowed for the object being edited.
+
+The default schemas can be replaced with the
+``DJANGO_X509_CA_EXTENSIONS_SCHEMA`` and
+``DJANGO_X509_CERT_EXTENSIONS_SCHEMA`` settings. The configured schemas
+are validated and used both by the admin widget and by model validation.
+Even with a custom schema, the backend still requires ``extensions`` to be
+a list of extension objects containing ``name`` or ``oid`` and a
+``value``, and it still rejects unsupported built-in names and reserved or
+duplicate OIDs.
+
 Custom (``oid``-based) extensions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -339,6 +356,29 @@ Must be one of the following values:
 - ``sha256``
 - ``sha384``
 - ``sha512``
+
+``DJANGO_X509_CA_EXTENSIONS_SCHEMA``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+============ =======================================
+**type**:    ``dict``
+**default**: certificate authority extensions schema
+============ =======================================
+
+JSON schema used by the admin editor and backend validation for CA
+extensions. See the section above for the supported extension format.
+
+``DJANGO_X509_CERT_EXTENSIONS_SCHEMA``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+============ =============================
+**type**:    ``dict``
+**default**: certificate extensions schema
+============ =============================
+
+JSON schema used by the admin editor and backend validation for
+certificate extensions. See the section above for the supported extension
+format.
 
 ``DJANGO_X509_CA_BASIC_CONSTRAINTS_CRITICAL``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

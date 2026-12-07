@@ -95,8 +95,7 @@
         var hexCharacters = "0123456789abcdefABCDEF";
         var invalidCharacter = Array.from(parsed.payload).some(function (character) {
           return (
-            !hexCharacters.includes(character) &&
-            separators.indexOf(character) === -1
+            !hexCharacters.includes(character) && separators.indexOf(character) === -1
           );
         });
         if (invalidCharacter) {

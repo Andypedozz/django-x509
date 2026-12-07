@@ -12,10 +12,7 @@ from django.utils.translation import ngettext
 
 from django_x509 import settings as app_settings
 
-from .schemas import (
-    DJANGO_X509_CA_EXTENSION_SCHEMA,
-    DJANGO_X509_CERT_EXTENSION_SCHEMA,
-)
+from .schemas import get_ca_extensions_schema, get_cert_extensions_schema
 from .widgets import X509ExtensionsWidget
 
 
@@ -67,27 +64,15 @@ class BaseAdmin(ModelAdmin):
         css = {"all": ("django-x509/css/admin.css",)}
 
     def __init__(self, *args, **kwargs):
-        self.readonly_fields += ("created", "modified")
+        self.readonly_fields = tuple(self.readonly_fields) + ("created", "modified")
         super().__init__(*args, **kwargs)
 
     def get_extensions_schema(self):
-        """
-        Restituisce lo schema JSON per il campo `extensions`.
-
-        Le sottoclassi (`AbstractCaAdmin` e `AbstractCertAdmin`) lo
-        sovrascrivono per fornire lo schema corretto.
-        """
         return {}
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
-        """
-        Inietta il widget `X509ExtensionsWidget` con lo schema corretto
-        per il modello gestito da questo ModelAdmin.
-        """
         if db_field.name == "extensions":
-            kwargs["widget"] = X509ExtensionsWidget(
-                schema=self.get_extensions_schema()
-            )
+            kwargs["widget"] = X509ExtensionsWidget(schema=self.get_extensions_schema())
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     def get_readonly_fields(self, request, obj=None):
@@ -163,7 +148,7 @@ class AbstractCaAdmin(BaseAdmin):
         js = ("admin/js/jquery.init.js", "django-x509/js/x509-admin.js")
 
     def get_extensions_schema(self):
-        return DJANGO_X509_CA_EXTENSION_SCHEMA
+        return get_ca_extensions_schema()
 
     def get_urls(self):
         return [
@@ -261,7 +246,7 @@ class AbstractCertAdmin(BaseAdmin):
         js = ("admin/js/jquery.init.js", "django-x509/js/x509-admin.js")
 
     def get_extensions_schema(self):
-        return DJANGO_X509_CERT_EXTENSION_SCHEMA
+        return get_cert_extensions_schema()
 
     def ca_url(self, obj):
         url = reverse(

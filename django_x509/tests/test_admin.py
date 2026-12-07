@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 from datetime import timedelta
 from datetime import timezone as dt_timezone
@@ -94,22 +95,7 @@ ca_readonly = [
     "modified",
 ]
 
-cert_readonly = [
-    "revoked",
-    "revoked_at",
-    "created",
-    "modified",
-    "created",
-    "modified",
-    "created",
-    "modified",
-    "created",
-    "modified",
-    "created",
-    "modified",
-    "created",
-    "modified",
-]
+cert_readonly = ["revoked", "revoked_at", "created", "modified"]
 
 
 class ModelAdminTests(AdminActionPermTestMixin, TestCase):
@@ -178,7 +164,7 @@ class ModelAdminTests(AdminActionPermTestMixin, TestCase):
 
     def test_readonly_fields_Cert(self):
         ma = self.cert_admin(Cert, self.site)
-        self.assertEqual(ma.get_readonly_fields(request), cert_readonly)
+        self.assertEqual(ma.get_readonly_fields(request), tuple(cert_readonly))
         ca_readonly.append("ca")
         self.assertEqual(
             ma.get_readonly_fields(request, self.cert),
@@ -461,3 +447,35 @@ class X509ExtensionsWidgetTests(TestCase):
                 )
                 self.assertContains(response, "x509-ext-widget")
                 self.assertContains(response, "extensions-widget.js")
+
+    def test_ca_and_cert_use_different_schemas(self):
+        site = AdminSite()
+        ca_admin = admin.site._registry[Ca].__class__
+        cert_admin = admin.site._registry[Cert].__class__
+        ca_widget = (
+            ca_admin(Ca, site).get_form(request).base_fields["extensions"].widget
+        )
+        cert_widget = (
+            cert_admin(Cert, site).get_form(request).base_fields["extensions"].widget
+        )
+        self.assertEqual(ca_widget.schema["title"], "CA x509 extensions")
+        self.assertEqual(cert_widget.schema["title"], "Certificate x509 extensions")
+        ca_schema = json.dumps(ca_widget.schema)
+        cert_schema = json.dumps(cert_widget.schema)
+        self.assertIn('"sslca"', ca_schema)
+        self.assertNotIn('"objsign"', ca_schema)
+        self.assertIn('"objsign"', cert_schema)
+        self.assertNotIn('"sslca"', cert_schema)
+
+    def test_extensions_widget_uses_schema_settings(self):
+        schema = {"type": "array", "items": True}
+        site = AdminSite()
+        cert_admin = admin.site._registry[Cert].__class__
+        with self.settings(DJANGO_X509_CERT_EXTENSIONS_SCHEMA=schema):
+            widget = (
+                cert_admin(Cert, site)
+                .get_form(request)
+                .base_fields["extensions"]
+                .widget
+            )
+        self.assertEqual(widget.schema, schema)

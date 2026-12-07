@@ -89,76 +89,8 @@
   }
 
   /**
-   * Restituisce le label di default. Servono come fallback quando
-   * `data-config` non fornisce una voce: senza di esse, `labels.critical`
-   * e `labels.remove` sarebbero `undefined`, e il bottone "remove"
-   * avrebbe `title="undefined"`.
-   */
-  function defaultLabels() {
-    return {
-      name: "Name",
-      value: "Value",
-      oid: "OID",
-      critical: "Critical",
-      criticalHelp: "Mark this extension as critical",
-      remove: "Remove",
-      moveUp: "Move up",
-      moveDown: "Move down",
-      builtinBadge: "builtin",
-      customBadge: "custom",
-      asn1Type: "ASN.1 type",
-      valueKind: "Value kind",
-      payload: "Payload",
-      encodedValue: "Encoded value",
-      invalidValue: "Invalid value",
-      unsupportedName: "unsupported",
-      multipleValuesHelp: "Select one or more values",
-      nsCommentPlaceholder: "Comment",
-      oidPlaceholder: "e.g. 1.3.6.1.4.1.99999.1",
-    };
-  }
-
-  /**
-   * Restituisce i messaggi di default. Servono come fallback quando
-   * `data-config` non fornisce una voce.
-   */
-  function defaultMessages() {
-    return {
-      jsonNotList: "The JSON value must be a list.",
-      invalidJson: "Invalid JSON.",
-      fixErrors: "Fix the following errors:",
-      invalidExtension: "Invalid extension.",
-      identifierRequired: "Either 'name' or 'oid' is required.",
-      identifierBoth: "Only one of 'name' or 'oid' is allowed.",
-      valueRequired: "The 'value' field is required.",
-      criticalBoolean: "The 'critical' field must be a boolean.",
-      invalidOid: "Invalid OID: %s",
-      reservedOid: "Reserved OID: %s",
-      duplicateOid: "Duplicate OID: %s",
-      unsupportedExtension: "Unsupported extension: %s",
-      customValueString: "Custom OID value must be a non-empty string.",
-      customValuePrefix: "Custom OID value must start with 'ASN1:'.",
-      invalidAsn1Format:
-        "Invalid ASN.1 format. Expected 'ASN1:<TYPE>:<KIND>:<VALUE>'.",
-      unsupportedAsn1Type: "Unsupported ASN.1 type: %s",
-      hexOnlyOctet: "Hex values are only allowed for OCTET.",
-      invalidHex: "Invalid hex value.",
-      ia5Ascii: "IA5String must contain only ASCII characters.",
-      printableInvalid: "PrintableString contains invalid characters.",
-      unsupportedKind: "Unsupported value kind: %s",
-      payloadTooLarge: "Payload too large (max %s bytes).",
-      valueString: "The value must be a string.",
-      unsupportedEkuValue: "Unsupported extendedKeyUsage value: %s",
-      unsupportedNsCertTypeValue: "Unsupported nsCertType value: %s",
-      nsCommentRequired: "nsComment requires a value.",
-      nsCommentTooLong: "nsComment exceeds 255 bytes.",
-    };
-  }
-
-  /**
-   * Costruisce la configurazione del widget a partire dallo schema JSON.
-   * Popola label e messaggi con i default, che verranno eventualmente
-   * sovrascritti da `data-config` in `initWidget`.
+   * Derives extension options from the schema. Labels, messages and the
+   * backend limits are provided by `data-config`.
    */
   function buildConfigFromSchema(schema) {
     var builtinNames = [];
@@ -166,10 +98,14 @@
     var nsCertTypeValues = [];
     var nsCommentMaxLength = 255;
 
-    var items = (schema && schema.items) || {};
-    var branches = items.oneOf || [];
+    var items =
+      isPlainObject(schema) && isPlainObject(schema.items) ? schema.items : {};
+    var branches = Array.isArray(items.oneOf) ? items.oneOf : [];
     branches.forEach(function (branch) {
-      var properties = branch.properties || {};
+      if (!isPlainObject(branch)) {
+        return;
+      }
+      var properties = isPlainObject(branch.properties) ? branch.properties : {};
       var nameProp = properties.name;
       if (!nameProp) {
         return;
@@ -203,19 +139,16 @@
       nsCertTypeValues: nsCertTypeValues,
       nsCommentMaxLength: nsCommentMaxLength,
       reservedOids: [],
-      asn1Types: ["UTF8", "IA5", "PRINTABLE", "OCTET"],
-      valueKinds: ["string", "hex"],
-      maxPayloadLength: 64 * 1024,
-      messages: defaultMessages(),
-      labels: defaultLabels(),
+      asn1Types: [],
+      valueKinds: [],
+      maxPayloadLength: 0,
+      messages: {},
+      labels: {},
     };
   }
 
   /**
-   * Merge superficiale ma sicuro: parte dai default e sovrascrive solo
-   * le chiavi effettivamente presenti in `override`. Così se `data-config`
-   * fornisce solo alcune label (es. solo `remove`), le altre restano
-   * quelle di default invece di diventare `undefined`.
+   * Merges nested label and message overrides with the configured values.
    */
   function mergeConfig(base, override) {
     var result = Object.assign({}, base);
@@ -247,8 +180,7 @@
       userConfig = {};
     }
 
-    // Merge tra configurazione derivata dallo schema (con label/messaggi
-    // di default) e override da data-config (stringhe tradotte da Django).
+    // Schema-derived options combined with labels and messages from Django.
     var config = mergeConfig(buildConfigFromSchema(schema), userConfig);
 
     var labels = config.labels;
