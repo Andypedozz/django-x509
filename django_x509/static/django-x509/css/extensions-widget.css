@@ -1,3 +1,8 @@
+/* =========================================================
+   X509 Extension Widget
+   Django Admin native integration
+   ========================================================= */
+
 .x509-ext-widget,
 .x509-ext-list,
 .x509-ext-card-body {
@@ -8,17 +13,34 @@
 }
 
 .x509-ext-widget {
+  --x509-border: var(--hairline-color, #e5e5e5);
+  --x509-bg: var(--body-bg, #fff);
+  --x509-muted: var(--darkened-bg, #f8f8f8);
+  --x509-radius: 6px;
+
   box-sizing: border-box;
   width: 100%;
-  max-width: 600px;
+  max-width: 500px;
   min-width: 0;
   max-height: 100vh;
   overflow: hidden;
+
+  border: 1px solid var(--x509-border);
+  border-radius: var(--x509-radius);
+  background: var(--x509-bg);
+  box-shadow: none;
+
+  font-size: 13px;
+  color: var(--body-fg, #333);
 }
 
 .x509-ext-widget [hidden] {
   display: none !important;
 }
+
+/* ---------------------------------------------------------
+   Shared containers
+   --------------------------------------------------------- */
 
 .x509-ext-editor,
 .x509-ext-json,
@@ -26,9 +48,10 @@
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--hairline-color, #e8e8e8);
-  border-radius: 8px;
-  background: var(--body-bg, #fff);
+  border: 1px solid var(--x509-border);
+  border-radius: var(--x509-radius);
+  background: var(--x509-bg);
+  box-shadow: none;
 }
 
 .x509-ext-editor,
@@ -38,8 +61,11 @@
 
 .x509-ext-card {
   flex: 0 0 auto;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
+
+/* ---------------------------------------------------------
+   Toolbar
+   --------------------------------------------------------- */
 
 .x509-ext-toolbar {
   display: flex;
@@ -47,26 +73,30 @@
   gap: 12px;
   align-items: flex-start;
   justify-content: space-between;
+
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--hairline-color, #e8e8e8);
-  background: var(--darkened-bg, #f8f8f8);
+
+  border-bottom: 1px solid var(--x509-border);
+  background: var(--x509-muted);
 }
 
 .x509-ext-toolbar-text {
   display: flex;
-  flex: 1 1 min(280px, 100%);
+  flex: 1 1 min(240px, 100%);
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .x509-ext-title {
-  color: var(--body-loud-color, #000);
+  color: var(--body-loud-color, #222);
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .x509-ext-hint,
@@ -74,6 +104,13 @@
 .x509-ext-warning,
 .x509-ext-error-list {
   margin: 0;
+}
+
+.x509-ext-hint,
+.x509-ext-help {
+  color: var(--body-quiet-color, #777);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .x509-ext-warning {
@@ -84,10 +121,14 @@
   padding-left: 18px;
 }
 
+/* ---------------------------------------------------------
+   Buttons
+   --------------------------------------------------------- */
+
 .x509-ext-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
   max-width: 100%;
 }
@@ -98,16 +139,21 @@
   border-radius: 4px;
   background: var(--body-bg, #fff);
   color: var(--body-fg, #333);
-  line-height: 1.2;
+  line-height: 1.3;
   cursor: pointer;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease;
 }
 
 .x509-ext-widget .x509-ext-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px 12px;
-  font-size: 13px;
+  min-height: 28px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .x509-ext-action {
@@ -116,8 +162,10 @@
   font-size: 12px;
 }
 
+.x509-ext-widget .x509-ext-button:hover,
 .x509-ext-action:hover:not(:disabled) {
-  background: var(--selected-bg, #e4e4e4);
+  background: var(--selected-bg, #eee);
+  border-color: #aaa;
 }
 
 .x509-ext-action:disabled {
@@ -125,31 +173,41 @@
   opacity: 0.45;
 }
 
-.x509-ext-widget .x509-ext-button:hover {
-  background: var(--darkened-bg, #f8f8f8);
-}
-
 .x509-ext-widget .x509-ext-button-primary {
-  border-color: var(--button-bg, var(--primary, #79aec8));
-  background: var(--button-bg, var(--primary, #79aec8));
-  color: var(--button-fg, #fff);
+  border-color: #555;
+  background: #555;
+  color: #fff;
 }
 
 .x509-ext-widget .x509-ext-button-primary:hover {
-  background: var(--button-hover-bg, var(--secondary, #417690));
+  border-color: #333;
+  background: #333;
 }
 
-/* Scrollable extensions list */
+.x509-ext-widget .x509-ext-button:focus-visible,
+.x509-ext-action:focus-visible {
+  outline: 2px solid var(--body-quiet-color, #777);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------
+   Extensions list
+   --------------------------------------------------------- */
+
 .x509-ext-list {
   display: flex;
-  flex-direction: column;
   flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+
   min-width: 0;
   min-height: 0;
   max-height: 500px;
+
+  padding: 14px 12px;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 12px 16px;
+
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
@@ -161,14 +219,26 @@
 .x509-ext-empty {
   box-sizing: border-box;
   max-width: 100%;
-  margin: 16px;
-  padding: 20px;
+  margin: 12px 0;
+  padding: 18px 14px;
+
   border: 1px dashed var(--border-color, #ccc);
-  border-radius: 8px;
-  background: var(--darkened-bg, #f8f8f8);
+  border-radius: 6px;
+  background: var(--x509-muted);
+
   color: var(--body-quiet-color, #666);
+  font-size: 12px;
+  line-height: 1.5;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------
+   Extension cards
+   --------------------------------------------------------- */
+
+.x509-ext-card {
+  border-radius: 5px;
 }
 
 .x509-ext-card-invalid {
@@ -181,18 +251,20 @@
   gap: 8px;
   align-items: center;
   justify-content: space-between;
+
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--hairline-color, #e8e8e8);
-  background: var(--darkened-bg, #f8f8f8);
-  border-radius: 8px 8px 0 0;
+  padding: 9px 12px;
+
+  border-bottom: 1px solid var(--x509-border);
+  border-radius: 5px 5px 0 0;
+  background: var(--x509-muted);
 }
 
 .x509-ext-card-title {
   display: flex;
-  flex: 1 1 min(220px, 100%);
+  flex: 1 1 min(200px, 100%);
   gap: 8px;
   align-items: center;
   min-width: 0;
@@ -203,6 +275,7 @@
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+
   color: var(--body-fg, #333);
   font-family: monospace;
   font-size: 12px;
@@ -210,40 +283,40 @@
 
 .x509-ext-badge {
   flex: none;
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 2px 7px;
+  border-radius: 3px;
   font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
 .x509-ext-badge-builtin {
-  background: #e2eff5;
-  color: #205067;
+  background: #ededed;
+  color: #444;
 }
 
 .x509-ext-badge-custom {
-  background: #ede7f6;
-  color: #53388a;
+  background: #e2e2e2;
+  color: #333;
 }
 
 @media (prefers-color-scheme: dark) {
   .x509-ext-badge-builtin {
-    background: #173b4c;
-    color: #b6ddef;
+    background: #303030;
+    color: #ccc;
   }
 
   .x509-ext-badge-custom {
-    background: #352a4d;
-    color: #d7c6f5;
+    background: #3a3a3a;
+    color: #ddd;
   }
 }
 
 .x509-ext-card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
   max-width: 100%;
 }
@@ -253,12 +326,17 @@
   min-width: 0;
   max-width: 100%;
   padding: 12px;
+  gap: 14px;
 }
+
+/* ---------------------------------------------------------
+   Form fields
+   --------------------------------------------------------- */
 
 .x509-ext-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 13px;
   min-width: 0;
   max-width: 100%;
 }
@@ -266,7 +344,8 @@
 .x509-ext-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -276,6 +355,7 @@
   color: var(--body-quiet-color, #666);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .x509-ext-field input,
@@ -295,6 +375,10 @@
   word-break: break-word;
 }
 
+/* ---------------------------------------------------------
+   Checkboxes
+   --------------------------------------------------------- */
+
 .x509-ext-checkgrid {
   display: flex;
   flex-wrap: wrap;
@@ -308,30 +392,42 @@
   flex: 0 0 auto;
   gap: 6px;
   align-items: center;
-  white-space: nowrap;
-  padding: 5px 10px;
+
+  padding: 5px 9px;
   border: 1px solid var(--border-color, #ccc);
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--body-bg, #fff);
+
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
 }
 
-.x509-ext-check:has(input:checked) {
-  border-color: var(--primary, #79aec8);
-  background: var(--selected-bg, #e4e4e4);
+.x509-ext-check:hover {
+  border-color: #999;
 }
+
+.x509-ext-check:has(input:checked) {
+  border-color: #888;
+  background: var(--selected-bg, #eee);
+}
+
+/* ---------------------------------------------------------
+   Critical flag
+   --------------------------------------------------------- */
 
 .x509-ext-critical {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+
   min-width: 0;
   max-width: 100%;
-  padding-top: 8px;
-  border-top: 1px dashed var(--hairline-color, #e8e8e8);
+  padding-top: 11px;
+
+  border-top: 1px solid var(--x509-border);
 }
 
 .x509-ext-critical .x509-ext-help {
@@ -339,29 +435,42 @@
   min-width: 0;
 }
 
+/* ---------------------------------------------------------
+   Preview
+   --------------------------------------------------------- */
+
 .x509-ext-preview {
   display: block;
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
-  overflow-wrap: anywhere;
-  padding: 8px 10px;
-  border: 1px solid var(--hairline-color, #e8e8e8);
+
+  padding: 9px 11px;
+  border: 1px solid var(--x509-border);
   border-radius: 4px;
-  background: var(--darkened-bg, #f8f8f8);
+  background: var(--x509-muted);
+
   font-family: monospace;
   font-size: 12px;
+  line-height: 1.5;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
+
+/* ---------------------------------------------------------
+   Errors
+   --------------------------------------------------------- */
 
 .x509-ext-errors {
   box-sizing: border-box;
-  max-width: 100%;
-  margin: 0 16px 16px;
+  max-width: calc(100% - 24px);
+  margin: 0 12px 12px;
   padding: 10px 12px;
-  border-left: 4px solid var(--error-fg, #ba2121);
-  border-radius: 4px;
+
+  border-left: 3px solid var(--error-fg, #ba2121);
+  border-radius: 3px;
   background: var(--message-error-bg, #ffefef);
+
   overflow-wrap: anywhere;
 }
 
@@ -372,52 +481,70 @@
 
 .x509-ext-card-error {
   box-sizing: border-box;
-  max-width: 100%;
-  margin: 0 12px 12px;
+  max-width: calc(100% - 20px);
+  margin: 0 10px 10px;
   padding: 8px 10px;
+
   border-left: 3px solid var(--error-fg, #ba2121);
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--message-error-bg, #ffefef);
+
   color: var(--error-fg, #ba2121);
   font-size: 12px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
+/* ---------------------------------------------------------
+   Raw JSON
+   --------------------------------------------------------- */
+
+.x509-ext-json {
+  border-radius: 5px;
+}
+
 .x509-ext-json summary {
-  padding: 10px 14px;
-  color: var(--link-fg, #417690);
+  padding: 10px 12px;
+  color: var(--body-fg, #333);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 
 .x509-ext-json summary:hover {
-  color: var(--link-hover-color, #043b53);
+  background: var(--darkened-bg, #f8f8f8);
 }
 
 .x509-ext-json-body {
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
-  padding: 0 14px 14px;
+  padding: 0 12px 12px;
 }
 
 .x509-ext-json-body textarea {
-  box-sizing: border-box;
   display: block;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   max-width: 100%;
   min-height: min(140px, 30vh);
   max-height: 60vh;
+
   font-family: monospace;
   resize: vertical;
   overflow-wrap: anywhere;
 }
 
+/* ---------------------------------------------------------
+   Responsive
+   --------------------------------------------------------- */
+
 @media (max-width: 767px) {
   .x509-ext-toolbar {
     flex-direction: column;
+    gap: 10px;
   }
 
   .x509-ext-actions {
@@ -427,15 +554,32 @@
   .x509-ext-actions .x509-ext-button {
     flex: 1 1 auto;
   }
+
+  .x509-ext-list {
+    padding: 12px;
+  }
+
+  .x509-ext-card-body {
+    padding: 10px;
+  }
+
+  .x509-ext-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-/* Django 6.1 Adjustments */
+/* ---------------------------------------------------------
+   Django Admin compatibility
+   --------------------------------------------------------- */
+
 .x509-ext-widget .x509-ext-label {
   display: block !important;
   float: none !important;
   width: auto !important;
   min-width: 0 !important;
   padding: 0 !important;
+  margin: 0 !important;
+
   font-size: 12px !important;
   color: var(--body-quiet-color, #666) !important;
 }
@@ -445,7 +589,7 @@
   float: none !important;
   width: auto !important;
   min-width: 0 !important;
-  padding: 5px 10px !important;
+  padding: 5px 9px !important;
   font-size: 12px !important;
 }
 

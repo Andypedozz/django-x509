@@ -260,8 +260,8 @@ class BaseX509(models.Model):
 
     def _validate_backend_invariants(self, extensions):
         """
-        Valida gli invarianti di backend che NON possono essere delegati
-        allo schema JSON, perché devono valere anche con schemi custom.
+        Validates extensions structural invariants that can't be delegated to the
+        JSON schema, since these are required also with custom schemas.
         """
         msg = _("Extension format invalid")
         if not isinstance(extensions, list):
@@ -296,7 +296,7 @@ class BaseX509(models.Model):
                     self._encode_ns_comment(ext.get("value"))
 
     def _validate_with_schema(self, extensions):
-        """Valida le extensions usando lo schema JSON configurato."""
+        """Validates extensions using the configured JSON schema"""
         schema = self._get_extensions_schema()
         try:
             jsonschema.validate(instance=extensions, schema=schema)

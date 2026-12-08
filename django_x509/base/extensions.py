@@ -41,6 +41,7 @@ NS_CERT_TYPE_BITS = {
     "emailca": 0x02,
     "objca": 0x01,
 }
+
 NS_CERT_TYPE_CA_VALUES = ("sslca", "emailca", "objca")
 NS_CERT_TYPE_CERT_VALUES = ("client", "server", "email", "objsign")
 NS_CERT_TYPE_VALUES = tuple(NS_CERT_TYPE_BITS)
