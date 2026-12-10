@@ -69,6 +69,3 @@ Pipfile
 
 # IDE specific files
 .idea
-
-# Eventual Makefile
-Makefile
