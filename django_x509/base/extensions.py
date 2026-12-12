@@ -94,13 +94,19 @@ def get_editor_config(schema):
         properties = branch.get("properties") if isinstance(branch, dict) else None
         if not isinstance(properties, dict):
             return None
-        name = properties.get("name", {}).get("const")
+        name_schema = properties.get("name", {})
         value_schema = properties.get("value", {})
+        if not isinstance(name_schema, dict) or not isinstance(value_schema, dict):
+            return None
+        name = name_schema.get("const")
         if name:
             if name not in SUPPORTED_BUILTIN_NAMES:
                 return None
             if value_schema.get("type") == "array":
-                enum = (value_schema.get("items") or {}).get("enum")
+                items_schema = value_schema.get("items") or {}
+                if not isinstance(items_schema, dict):
+                    return None
+                enum = items_schema.get("enum")
                 if not isinstance(enum, list) or not enum:
                     return None
                 builtins.append(

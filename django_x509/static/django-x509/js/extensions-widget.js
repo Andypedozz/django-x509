@@ -117,16 +117,27 @@
     });
   }
 
+  function arcExceeds(value, max) {
+    var maxText = String(max);
+    return (
+      value.length > maxText.length ||
+      (value.length === maxText.length && value > maxText)
+    );
+  }
+
   function normalizeOid(oid) {
     if (typeof oid !== "string" || !/^\d+(\.\d+)+$/.test(oid)) {
       return null;
     }
     var parts = oid.split(".").map(function (part) {
-      return String(Number(part));
+      return part.replace(/^0+(?=\d)/, "");
     });
-    var first = Number(parts[0]);
-    var second = Number(parts[1]);
-    if (first > 2 || (first < 2 && second > 39)) {
+    var first = parts[0];
+    var second = parts[1];
+    if (arcExceeds(first, 2)) {
+      return null;
+    }
+    if (first < "2" && arcExceeds(second, 39)) {
       return null;
     }
     return parts.join(".");
@@ -663,9 +674,27 @@
     }
 
     function sync() {
-      rawJsonError = null;
+      if (rawJsonError) {
+        return;
+      }
       textarea.value = JSON.stringify(state, null, 2);
       refreshValidation();
+    }
+
+    function setVisualControlsDisabled(disabled) {
+      if (disabled) {
+        Array.from(list.querySelectorAll("input, select, textarea, button")).forEach(
+          function (control) {
+            control.disabled = true;
+          },
+        );
+      }
+      ["add-builtin", "add-custom"].forEach(function (role) {
+        var button = root.querySelector('[data-role="' + role + '"]');
+        if (button) {
+          button.disabled = disabled;
+        }
+      });
     }
 
     function refreshValidation() {
@@ -707,6 +736,7 @@
         }
         cardErrorBox.hidden = cardErrors.length === 0;
       });
+      setVisualControlsDisabled(rawJsonError !== null);
     }
 
     function buildCard(extension, index) {
@@ -811,7 +841,21 @@
       return card;
     }
 
+    function restoreEditor() {
+      var toolbar = root.querySelector(".x509-ext-toolbar");
+      var fallback = root.querySelector('[data-role="fallback"]');
+      if (toolbar) {
+        toolbar.hidden = false;
+      }
+      if (fallback) {
+        fallback.hidden = true;
+        fallback.textContent = "";
+      }
+      list.hidden = false;
+    }
+
     function render() {
+      restoreEditor();
       list.innerHTML = "";
       state.forEach(function (extension, index) {
         list.appendChild(buildCard(extension, index));

@@ -289,8 +289,47 @@ class ExtensionsSchemaTests(TestX509Mixin, TestCase):
         self.assertEqual(cert_ns_cert_type["default"], ["client"])
 
     def test_editor_config_rejects_unsupported_schema(self):
-        self.assertIsNone(get_editor_config({"type": "array", "items": True}))
-        self.assertIsNone(get_editor_config({"type": "array"}))
+        schemas = {
+            "boolean_items": {"type": "array", "items": True},
+            "missing_items": {"type": "array"},
+            "boolean_name": {
+                "type": "array",
+                "items": {
+                    "oneOf": [
+                        {"properties": {"name": True, "value": {"type": "string"}}}
+                    ]
+                },
+            },
+            "boolean_value": {
+                "type": "array",
+                "items": {
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "name": {"const": "extendedKeyUsage"},
+                                "value": True,
+                            }
+                        }
+                    ]
+                },
+            },
+            "boolean_value_items": {
+                "type": "array",
+                "items": {
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "name": {"const": "extendedKeyUsage"},
+                                "value": {"type": "array", "items": True},
+                            }
+                        }
+                    ]
+                },
+            },
+        }
+        for case, schema in schemas.items():
+            with self.subTest(case=case):
+                self.assertIsNone(get_editor_config(schema))
 
 
 class ExtensionsWidgetTests(TestCase):
@@ -355,3 +394,15 @@ class ExtensionsWidgetTests(TestCase):
         html = widget.render("extensions", [], attrs={"id": "id_extensions"})
         self.assertIn('data-role="fallback"', html)
         self.assertIn("Advanced: edit raw JSON", html)
+
+    def test_widget_falls_back_to_raw_json_for_boolean_subschema(self):
+        schema = {
+            "type": "array",
+            "items": {
+                "oneOf": [{"properties": {"name": True, "value": {"type": "string"}}}]
+            },
+        }
+        widget = X509ExtensionsWidget(schema=schema)
+        context = widget.get_context("extensions", [], {"id": "id_extensions"})
+        config = json.loads(context["widget"]["data_config"])
+        self.assertFalse(config["editor"]["supported"])

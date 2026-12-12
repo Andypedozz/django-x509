@@ -11,7 +11,14 @@ from .extensions import (
     NS_CERT_TYPE_CERT_ORDER,
 )
 
-ASN1_VALUE_PATTERN = r"^ASN1:(UTF8|IA5|PRINTABLE|OCTET):(string|hex):.*$"
+# Mirror _parse_custom_extension_value: tokens are case-insensitive, may be
+# surrounded by whitespace, and the payload may span multiple lines.
+ASN1_VALUE_PATTERN = (
+    r"^ASN1:\s*"
+    r"(?:[Uu][Tt][Ff]8|[Ii][Aa]5|[Pp][Rr][Ii][Nn][Tt][Aa][Bb][Ll][Ee]|"
+    r"[Oo][Cc][Tt][Ee][Tt])"
+    r"\s*:\s*(?:[Ss][Tt][Rr][Ii][Nn][Gg]|[Hh][Ee][Xx])\s*:[\s\S]*$"
+)
 OID_PATTERN = r"^([0-2])(\.[0-9]+)+$"
 
 _UNSET = object()
